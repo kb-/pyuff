@@ -82,7 +82,8 @@ def _extract2420(block_data):
     split_data = block_data.splitlines(True)
 
     # -- Get Record 1
-    dset['Part_UID'] = int(split_data[2])
+    # handle "   " entry
+    dset["Part_UID"] = int(split_data[2]) if split_data[2].strip() else 0
 
     # -- Get Record 2
     dset['Part_Name'] = split_data[3].rstrip()

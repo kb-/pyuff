@@ -41,6 +41,8 @@ Notes:
     True
 """
 import os
+import re
+
 import numpy as np
 import warnings
 warnings.simplefilter("default")
@@ -162,7 +164,7 @@ class UFF:
     def refresh(self):
         """
         Extract/refreshes the info of all the sets from UFF file (if the file
-        exists). The file must exist and must be accessable otherwise, an
+        exists). The file must exist and must be accessible otherwise, an
         error is raised. If the file cannot be refreshed, False is returned and
         True otherwise.
         """
@@ -171,22 +173,25 @@ class UFF:
             return False  # cannot read the file if it does not exist
         try:
             fh = open(self._filename, 'rb')
-        #             fh = open(self._filename, 'rt')
         except:
             raise Exception('Cannot access the file %s' % self._filename)
         else:
             try:
-                # Parses the entire file for '    -1' tags and extracts
-                # the corresponding indices
+                # Read the entire file
                 data = fh.read()
-                data_len = len(data)
-                ind = -1
-                block_ind = []
-                while True:
-                    ind = data.find(b'    -1', ind + 1)
-                    if ind == -1:
-                        break
-                    block_ind.append(ind)
+
+                # Check if the file is binary
+                is_binary = b'\0' in data
+
+                # Extract the block indices based on the file type
+                if is_binary:
+                    # For binary files, look for '    -1'
+                    block_ind = [m.start() for m in re.finditer(b'    -1', data)]
+                else:
+                    # For text files, look for lines containing only '-1'
+                    block_ind = [m.start() for m in
+                                 re.finditer(b'^\s*-1\s*$', data, re.MULTILINE)]
+
                 block_ind = np.asarray(block_ind, dtype='int64')
 
                 # Constructs block indices of start and end values; each pair
@@ -206,7 +211,7 @@ class UFF:
 
                 # Go through all the data-sets (blocks) and extract data-set
                 # type and the property whether the data-set is in binary
-                # or ascii format
+                # or ASCII format
                 self._n_sets = n_blocks
                 self._set_types = np.zeros(n_blocks).astype(int)
                 self._set_formats = np.zeros(n_blocks)
@@ -216,7 +221,7 @@ class UFF:
                     try:
                         block_data = data[si:ei + 1].splitlines()
                         self._set_types[ii] = int(block_data[1][0:6])
-                        if block_data[1][6].lower() == 'b':
+                        if block_data[1][6:7].lower() == b'b':
                             self._set_formats[ii] = 1
                     except:
                         # Some non-valid blocks found; ignore the exception
